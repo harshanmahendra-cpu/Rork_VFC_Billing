@@ -384,6 +384,34 @@ export const [AppProvider, useApp] = createContextHook(() => {
     saveOrders(currentOrders.filter(o => o.id !== orderId));
   }, [ordersQuery.data, saveOrders, updateTableStatus]);
 
+  const reopenOrder = useCallback((orderId: string) => {
+    const currentOrders = ordersQuery.data || [];
+    const updated = currentOrders.map(o => {
+      if (o.id !== orderId) return o;
+      return {
+        ...o,
+        status: 'active' as const,
+        completedAt: null,
+      };
+    });
+    saveOrders(updated);
+  }, [ordersQuery.data, saveOrders]);
+
+  const updateCompletedOrder = useCallback((orderId: string, items: OrderItem[]) => {
+    const currentOrders = ordersQuery.data || [];
+    const subtotal = items.reduce((sum, item) => sum + item.total, 0);
+    const updated = currentOrders.map(o => {
+      if (o.id !== orderId) return o;
+      return {
+        ...o,
+        items,
+        subtotal,
+        total: subtotal,
+      };
+    });
+    saveOrders(updated);
+  }, [ordersQuery.data, saveOrders]);
+
   const getActiveOrderForTable = useCallback((tableId: string): Order | undefined => {
     const orders = ordersQuery.data || [];
     return orders.find(o => o.tableId === tableId && o.status === 'active');
@@ -442,6 +470,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     removeItemFromOrder,
     completeOrder,
     cancelOrder,
+    reopenOrder,
+    updateCompletedOrder,
     getActiveOrderForTable,
     getOrderById,
     

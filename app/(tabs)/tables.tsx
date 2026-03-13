@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Modal, TextInput, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Modal, TextInput, Platform, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Trash2, X, Minus, Printer, Edit2, Check } from 'lucide-react-native';
+import { Plus, Trash2, X, Minus, Printer, Edit2, Check, ImageIcon } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { formatCurrency } from '@/utils/helpers';
 import { MenuItem, Order, MENU_CATEGORIES } from '@/types';
 import { BillPrinter } from '@/components/BillPrinter';
@@ -15,6 +16,7 @@ export default function TablesScreen() {
     createOrder, getActiveOrderForTable, addItemToOrder,
     updateItemQuantity, completeOrder, cancelOrder
   } = useApp();
+  const { t } = useLanguage();
   
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
@@ -41,11 +43,21 @@ export default function TablesScreen() {
     if (existingOrder) {
       setActiveOrder(existingOrder);
     } else {
-      createOrder('table', tableId, table.tableNumber);
-      setTimeout(() => {
-        const newOrder = getActiveOrderForTable(tableId);
-        setActiveOrder(newOrder || null);
-      }, 100);
+      const newOrderId = createOrder('table', tableId, table.tableNumber);
+      const localOrder: Order = {
+        id: newOrderId,
+        billNumber: null,
+        orderType: 'table',
+        tableId: tableId,
+        tableNumber: table.tableNumber,
+        status: 'active',
+        items: [],
+        subtotal: 0,
+        total: 0,
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+      };
+      setActiveOrder(localOrder);
     }
   };
 
@@ -139,7 +151,7 @@ export default function TablesScreen() {
 
   const handleGenerateBill = () => {
     if (!activeOrder || activeOrder.items.length === 0) {
-      Alert.alert('Error', 'Cannot generate bill for an empty order');
+      Alert.alert(t('error'), t('emptyBillError'));
       return;
     }
     
@@ -160,7 +172,7 @@ export default function TablesScreen() {
       setCompletedOrder(updatedOrder);
     } catch (error) {
       console.error('Error completing order:', error);
-      Alert.alert('Error', 'Failed to complete order');
+      Alert.alert(t('error'), 'Failed to complete order');
     }
   };
 
@@ -168,12 +180,12 @@ export default function TablesScreen() {
     if (!activeOrder) return;
     
     Alert.alert(
-      'Cancel Order',
-      'Are you sure you want to cancel this order?',
+      t('cancelOrder'),
+      t('cancelOrderConfirm'),
       [
-        { text: 'No', style: 'cancel' },
+        { text: t('no'), style: 'cancel' },
         { 
-          text: 'Yes, Cancel', 
+          text: t('yesCancel'), 
           style: 'destructive',
           onPress: () => {
             cancelOrder(activeOrder.id);
@@ -187,16 +199,16 @@ export default function TablesScreen() {
   const handleDeleteTable = (tableId: string) => {
     const order = getActiveOrderForTable(tableId);
     if (order) {
-      Alert.alert('Cannot Delete', 'This table has an active order. Complete or cancel it first.');
+      Alert.alert(t('cannotDelete'), t('activeOrderExists'));
       return;
     }
     
     Alert.alert(
-      'Delete Table',
-      'Are you sure you want to delete this table?',
+      t('deleteTable'),
+      t('deleteTableConfirm'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => deleteTable(tableId) },
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('delete'), style: 'destructive', onPress: () => deleteTable(tableId) },
       ]
     );
   };
@@ -210,13 +222,13 @@ export default function TablesScreen() {
     if (!editingTableId) return;
     const newNumber = parseInt(editTableNumber, 10);
     if (isNaN(newNumber) || newNumber <= 0) {
-      Alert.alert('Invalid Number', 'Please enter a valid table number');
+      Alert.alert(t('invalidNumber'), t('enterValidNumber'));
       return;
     }
     
     const existingTable = tables.find(t => t.tableNumber === newNumber && t.id !== editingTableId);
     if (existingTable) {
-      Alert.alert('Duplicate', 'This table number already exists');
+      Alert.alert(t('duplicate'), t('tableNumberExists'));
       return;
     }
     
@@ -235,10 +247,10 @@ export default function TablesScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Tables</Text>
+        <Text style={styles.title}>{t('tables')}</Text>
         <TouchableOpacity style={styles.addButton} onPress={addTable}>
           <Plus color={Colors.textWhite} size={20} />
-          <Text style={styles.addButtonText}>Add Table</Text>
+          <Text style={styles.addButtonText}>{t('addTable')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -271,7 +283,7 @@ export default function TablesScreen() {
                   </Text>
                 )}
                 <Text style={[styles.tableStatus, hasOrder && styles.tableStatusActive]}>
-                  {hasOrder ? 'Active' : 'Vacant'}
+                  {hasOrder ? t('active') : t('vacant')}
                 </Text>
               </TouchableOpacity>
               
@@ -314,9 +326,9 @@ export default function TablesScreen() {
         <SafeAreaView style={styles.modalContainer} edges={['top']}>
           <View style={styles.modalHeader}>
             <View>
-              <Text style={styles.modalTitle}>Table {selectedTable?.tableNumber}</Text>
+              <Text style={styles.modalTitle}>{t('tableOrder')} {selectedTable?.tableNumber}</Text>
               <Text style={styles.modalSubtitle}>
-                {activeOrder?.items.length || 0} items • {formatCurrency(activeOrder?.total || 0)}
+                {activeOrder?.items.length || 0} {t('items')} • {formatCurrency(activeOrder?.total || 0)}
               </Text>
             </View>
             <TouchableOpacity onPress={handleCloseModal} style={styles.closeButton}>
@@ -328,7 +340,7 @@ export default function TablesScreen() {
             <View style={styles.menuSection}>
               <TextInput
                 style={styles.searchInput}
-                placeholder="Search menu..."
+                placeholder={t('searchMenu')}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 placeholderTextColor={Colors.textSecondary}
@@ -345,7 +357,7 @@ export default function TablesScreen() {
                   onPress={() => setSelectedCategory('All')}
                 >
                   <Text style={[styles.categoryText, selectedCategory === 'All' && styles.categoryTextActive]}>
-                    All
+                    {t('all')}
                   </Text>
                 </TouchableOpacity>
                 {MENU_CATEGORIES.map((cat) => (
@@ -368,6 +380,13 @@ export default function TablesScreen() {
                     style={styles.menuItem}
                     onPress={() => handleAddItem(item)}
                   >
+                    {item.image ? (
+                      <Image source={{ uri: item.image }} style={styles.menuItemImage} />
+                    ) : (
+                      <View style={styles.menuItemImagePlaceholder}>
+                        <ImageIcon color={Colors.textLight} size={22} />
+                      </View>
+                    )}
                     <View style={styles.menuItemInfo}>
                       <Text style={styles.menuItemName}>{item.name}</Text>
                       <Text style={styles.menuItemPrice}>{formatCurrency(item.price)}</Text>
@@ -381,7 +400,7 @@ export default function TablesScreen() {
             </View>
 
             <View style={styles.orderSection}>
-              <Text style={styles.orderTitle}>Order Items</Text>
+              <Text style={styles.orderTitle}>{t('orderItems')}</Text>
               <ScrollView style={styles.orderList} showsVerticalScrollIndicator={false}>
                 {activeOrder?.items.map((item) => (
                   <View key={item.id} style={styles.orderItem}>
@@ -410,15 +429,15 @@ export default function TablesScreen() {
                 ))}
                 {(!activeOrder?.items || activeOrder.items.length === 0) && (
                   <View style={styles.emptyOrder}>
-                    <Text style={styles.emptyOrderText}>No items added yet</Text>
-                    <Text style={styles.emptyOrderSubtext}>Tap menu items to add</Text>
+                    <Text style={styles.emptyOrderText}>{t('noItemsYet')}</Text>
+                    <Text style={styles.emptyOrderSubtext}>{t('tapToAdd')}</Text>
                   </View>
                 )}
               </ScrollView>
 
               <View style={styles.orderSummary}>
                 <View style={[styles.summaryRow, styles.totalRow]}>
-                  <Text style={styles.totalLabel}>Total</Text>
+                  <Text style={styles.totalLabel}>{t('total')}</Text>
                   <Text style={styles.totalValue}>{formatCurrency(activeOrder?.total || 0)}</Text>
                 </View>
               </View>
@@ -426,11 +445,11 @@ export default function TablesScreen() {
               <View style={styles.actionButtons}>
                 <TouchableOpacity style={styles.cancelButton} onPress={handleCancelOrder}>
                   <Trash2 color={Colors.danger} size={18} />
-                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                  <Text style={styles.cancelButtonText}>{t('cancel')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.completeButton} onPress={handleGenerateBill}>
                   <Printer color={Colors.textWhite} size={18} />
-                  <Text style={styles.completeButtonText}>Generate Bill</Text>
+                  <Text style={styles.completeButtonText}>{t('generateBill')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -446,7 +465,7 @@ export default function TablesScreen() {
       >
         <SafeAreaView style={styles.billModalContainer} edges={['top']}>
           <View style={styles.billModalHeader}>
-            <Text style={styles.billModalTitle}>Bill Preview</Text>
+            <Text style={styles.billModalTitle}>{t('billPreview')}</Text>
             <TouchableOpacity onPress={handleCloseBillPreview} style={styles.closeButton}>
               <X color={Colors.text} size={24} />
             </TouchableOpacity>
@@ -466,7 +485,7 @@ export default function TablesScreen() {
                   onPress={handleCompleteAndPrint}
                 >
                   <Check color={Colors.textWhite} size={20} />
-                  <Text style={styles.recordBillText}>Record Bill & Mark Paid</Text>
+                  <Text style={styles.recordBillText}>{t('recordBill')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -656,11 +675,25 @@ const styles = StyleSheet.create({
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 12,
+    padding: 10,
     backgroundColor: Colors.surfaceAlt,
     borderRadius: 10,
     marginBottom: 8,
+    gap: 10,
+  },
+  menuItemImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+  },
+  menuItemImagePlaceholder: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuItemInfo: {
     flex: 1,

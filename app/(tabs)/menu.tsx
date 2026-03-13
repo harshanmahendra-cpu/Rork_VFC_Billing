@@ -1,14 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Modal, TextInput, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Modal, TextInput, Switch, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Search, Edit2, Trash2, X, Check } from 'lucide-react-native';
+import { Plus, Search, Edit2, Trash2, X, Check, Camera, ImageIcon } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '@/contexts/AppContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { formatCurrency } from '@/utils/helpers';
 import { MenuItem, MENU_CATEGORIES, MenuCategory } from '@/types';
 import Colors from '@/constants/colors';
 
 export default function MenuScreen() {
   const { menu, addMenuItem, updateMenuItem, deleteMenuItem } = useApp();
+  const { t } = useLanguage();
   
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -19,6 +22,7 @@ export default function MenuScreen() {
   const [formCategory, setFormCategory] = useState<MenuCategory>('Starters');
   const [formPrice, setFormPrice] = useState('');
   const [formAvailable, setFormAvailable] = useState(true);
+  const [formImage, setFormImage] = useState<string | undefined>(undefined);
 
   const filteredMenu = useMemo(() => {
     return menu.filter(item => {
@@ -44,6 +48,7 @@ export default function MenuScreen() {
     setFormCategory('Starters');
     setFormPrice('');
     setFormAvailable(true);
+    setFormImage(undefined);
     setEditingItem(null);
   };
 
@@ -58,12 +63,50 @@ export default function MenuScreen() {
     setFormCategory(item.category as MenuCategory);
     setFormPrice(item.price.toString());
     setFormAvailable(item.isAvailable);
+    setFormImage(item.image);
     setShowAddModal(true);
   };
 
   const handleCloseModal = () => {
     setShowAddModal(false);
     resetForm();
+  };
+
+  const handlePickImage = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      
+      if (!permissionResult.granted) {
+        Alert.alert('Permission Required', 'Please allow access to your photo library to add images.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        if (asset.base64) {
+          const mimeType = asset.mimeType || 'image/jpeg';
+          setFormImage(`data:${mimeType};base64,${asset.base64}`);
+        } else {
+          setFormImage(asset.uri);
+        }
+        console.log('Image picked successfully');
+      }
+    } catch (error) {
+      console.error('Error picking image:', error);
+      Alert.alert('Error', 'Failed to pick image. Please try again.');
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setFormImage(undefined);
   };
 
   const handleSave = () => {
@@ -84,6 +127,7 @@ export default function MenuScreen() {
         category: formCategory,
         price,
         isAvailable: formAvailable,
+        image: formImage,
       });
     } else {
       addMenuItem({
@@ -91,6 +135,7 @@ export default function MenuScreen() {
         category: formCategory,
         price,
         isAvailable: formAvailable,
+        image: formImage,
       });
     }
 
@@ -99,12 +144,12 @@ export default function MenuScreen() {
 
   const handleDelete = (item: MenuItem) => {
     Alert.alert(
-      'Delete Item',
-      `Are you sure you want to delete "${item.name}"?`,
+      t('deleteItem'),
+      `${t('deleteItemConfirm')}`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('cancel'), style: 'cancel' },
         { 
-          text: 'Delete', 
+          text: t('delete'), 
           style: 'destructive', 
           onPress: () => deleteMenuItem(item.id) 
         },
@@ -119,10 +164,10 @@ export default function MenuScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Menu Management</Text>
+        <Text style={styles.title}>{t('menuManagement')}</Text>
         <TouchableOpacity style={styles.addButton} onPress={handleOpenAdd}>
           <Plus color={Colors.textWhite} size={20} />
-          <Text style={styles.addButtonText}>Add Item</Text>
+          <Text style={styles.addButtonText}>{t('addItem')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -131,7 +176,7 @@ export default function MenuScreen() {
           <Search color={Colors.textSecondary} size={20} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search menu items..."
+            placeholder={t('searchItems')}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor={Colors.textSecondary}
@@ -150,7 +195,7 @@ export default function MenuScreen() {
           onPress={() => setSelectedCategory('All')}
         >
           <Text style={[styles.categoryText, selectedCategory === 'All' && styles.categoryTextActive]}>
-            All ({menu.length})
+            {t('all')} ({menu.length})
           </Text>
         </TouchableOpacity>
         {MENU_CATEGORIES.map((cat) => {
@@ -176,6 +221,13 @@ export default function MenuScreen() {
             {items.map((item) => (
               <View key={item.id} style={[styles.menuCard, !item.isAvailable && styles.menuCardDisabled]}>
                 <View style={styles.menuCardContent}>
+                  {item.image ? (
+                    <Image source={{ uri: item.image }} style={styles.menuCardImage} />
+                  ) : (
+                    <View style={styles.menuCardImagePlaceholder}>
+                      <ImageIcon color={Colors.textLight} size={28} />
+                    </View>
+                  )}
                   <View style={styles.menuCardInfo}>
                     <Text style={[styles.menuCardName, !item.isAvailable && styles.menuCardNameDisabled]}>
                       {item.name}
@@ -188,7 +240,7 @@ export default function MenuScreen() {
                       onPress={() => handleToggleAvailable(item)}
                     >
                       <Text style={[styles.statusText, item.isAvailable ? styles.statusTextAvailable : styles.statusTextUnavailable]}>
-                        {item.isAvailable ? 'Available' : 'Unavailable'}
+                        {item.isAvailable ? t('available') : 'N/A'}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.iconButton} onPress={() => handleOpenEdit(item)}>
@@ -216,7 +268,7 @@ export default function MenuScreen() {
             <TouchableOpacity onPress={handleCloseModal} style={styles.modalCloseButton}>
               <X color={Colors.text} size={24} />
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>{editingItem ? 'Edit Item' : 'Add New Item'}</Text>
+            <Text style={styles.modalTitle}>{editingItem ? t('editItem') : t('addItem')}</Text>
             <TouchableOpacity onPress={handleSave} style={styles.modalSaveButton}>
               <Check color={Colors.primary} size={24} />
             </TouchableOpacity>
@@ -224,10 +276,35 @@ export default function MenuScreen() {
 
           <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalScrollContent}>
             <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Item Name</Text>
+              <Text style={styles.formLabel}>Item Image</Text>
+              <View style={styles.imagePickerContainer}>
+                {formImage ? (
+                  <View style={styles.imagePreviewWrapper}>
+                    <Image source={{ uri: formImage }} style={styles.imagePreview} />
+                    <TouchableOpacity style={styles.removeImageButton} onPress={handleRemoveImage}>
+                      <X color={Colors.textWhite} size={16} />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity style={styles.imagePickerButton} onPress={handlePickImage}>
+                    <Camera color={Colors.primary} size={28} />
+                    <Text style={styles.imagePickerText}>Add Photo</Text>
+                  </TouchableOpacity>
+                )}
+                {formImage && (
+                  <TouchableOpacity style={styles.changeImageButton} onPress={handlePickImage}>
+                    <Camera color={Colors.primary} size={18} />
+                    <Text style={styles.changeImageText}>Change Photo</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            <View style={styles.formGroup}>
+              <Text style={styles.formLabel}>{t('itemName')}</Text>
               <TextInput
                 style={styles.formInput}
-                placeholder="Enter item name"
+                placeholder={t('itemName')}
                 value={formName}
                 onChangeText={setFormName}
                 placeholderTextColor={Colors.textLight}
@@ -235,7 +312,7 @@ export default function MenuScreen() {
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Category</Text>
+              <Text style={styles.formLabel}>{t('category')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={styles.categoryOptions}>
                   {MENU_CATEGORIES.map((cat) => (
@@ -254,10 +331,10 @@ export default function MenuScreen() {
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Price (₹)</Text>
+              <Text style={styles.formLabel}>{t('price')} (₹)</Text>
               <TextInput
                 style={styles.formInput}
-                placeholder="Enter price"
+                placeholder={t('price')}
                 value={formPrice}
                 onChangeText={setFormPrice}
                 keyboardType="decimal-pad"
@@ -267,7 +344,7 @@ export default function MenuScreen() {
 
             <View style={styles.formGroup}>
               <View style={styles.switchRow}>
-                <Text style={styles.formLabel}>Available</Text>
+                <Text style={styles.formLabel}>{t('available')}</Text>
                 <Switch
                   value={formAvailable}
                   onValueChange={setFormAvailable}
@@ -278,7 +355,7 @@ export default function MenuScreen() {
             </View>
 
             <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-              <Text style={styles.saveButtonText}>{editingItem ? 'Update Item' : 'Add Item'}</Text>
+              <Text style={styles.saveButtonText}>{editingItem ? t('save') : t('addItem')}</Text>
             </TouchableOpacity>
           </ScrollView>
         </SafeAreaView>
@@ -304,7 +381,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.text,
   },
   addButton: {
@@ -318,7 +395,7 @@ const styles = StyleSheet.create({
   },
   addButtonText: {
     color: Colors.textWhite,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     fontSize: 14,
   },
   searchContainer: {
@@ -361,7 +438,7 @@ const styles = StyleSheet.create({
   },
   categoryText: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '500' as const,
     color: Colors.textSecondary,
   },
   categoryTextActive: {
@@ -379,14 +456,14 @@ const styles = StyleSheet.create({
   },
   categorySectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.text,
     marginBottom: 12,
   },
   menuCard: {
     backgroundColor: Colors.surface,
     borderRadius: 12,
-    padding: 16,
+    padding: 12,
     marginBottom: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -400,14 +477,29 @@ const styles = StyleSheet.create({
   menuCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+  },
+  menuCardImage: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    marginRight: 12,
+    backgroundColor: Colors.surfaceAlt,
+  },
+  menuCardImagePlaceholder: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    marginRight: 12,
+    backgroundColor: Colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuCardInfo: {
     flex: 1,
   },
   menuCardName: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.text,
   },
   menuCardNameDisabled: {
@@ -416,7 +508,7 @@ const styles = StyleSheet.create({
   menuCardPrice: {
     fontSize: 14,
     color: Colors.primary,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     marginTop: 4,
   },
   menuCardActions: {
@@ -437,7 +529,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   statusTextAvailable: {
     color: Colors.success,
@@ -472,7 +564,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.text,
   },
   modalSaveButton: {
@@ -489,7 +581,7 @@ const styles = StyleSheet.create({
   },
   formLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.text,
     marginBottom: 8,
   },
@@ -501,6 +593,66 @@ const styles = StyleSheet.create({
     color: Colors.text,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  imagePickerContainer: {
+    alignItems: 'center',
+    gap: 12,
+  },
+  imagePickerButton: {
+    width: 120,
+    height: 120,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.surfaceAlt,
+    gap: 8,
+  },
+  imagePickerText: {
+    fontSize: 13,
+    fontWeight: '500' as const,
+    color: Colors.primary,
+  },
+  imagePreviewWrapper: {
+    position: 'relative',
+  },
+  imagePreview: {
+    width: 120,
+    height: 120,
+    borderRadius: 16,
+    backgroundColor: Colors.surfaceAlt,
+  },
+  removeImageButton: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  changeImageButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: Colors.surfaceAlt,
+  },
+  changeImageText: {
+    fontSize: 13,
+    fontWeight: '500' as const,
+    color: Colors.primary,
   },
   categoryOptions: {
     flexDirection: 'row',
@@ -520,7 +672,7 @@ const styles = StyleSheet.create({
   },
   categoryOptionText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '500' as const,
     color: Colors.textSecondary,
   },
   categoryOptionTextActive: {
@@ -541,6 +693,6 @@ const styles = StyleSheet.create({
   saveButtonText: {
     color: Colors.textWhite,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
 });

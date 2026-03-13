@@ -3,12 +3,14 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrendingUp, ShoppingBag, Grid3X3, DollarSign } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { SimpleBarChart } from '@/components/SimpleChart';
 import { formatCurrency, isToday, isThisMonth, isThisYear, getLast7DaysSales, getLast12MonthsSales } from '@/utils/helpers';
 import Colors from '@/constants/colors';
 
 export default function DashboardScreen() {
   const { completedOrders, tables, settings } = useApp();
+  const { t } = useLanguage();
 
   const stats = useMemo(() => {
     const todayOrders = completedOrders.filter(o => o.completedAt && isToday(o.completedAt));
@@ -53,7 +55,7 @@ export default function DashboardScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.restaurantName}>{settings.restaurantName}</Text>
-        <Text style={styles.subtitle}>Billing System</Text>
+        <Text style={styles.subtitle}>{t('billingSystem')}</Text>
       </View>
 
       <ScrollView
@@ -69,16 +71,16 @@ export default function DashboardScreen() {
             <View style={styles.statIcon}>
               <DollarSign color={Colors.textWhite} size={24} />
             </View>
-            <Text style={styles.statLabelLight}>Today&apos;s Sales</Text>
+            <Text style={styles.statLabelLight}>{t('todaySales')}</Text>
             <Text style={styles.statValueLight}>{formatCurrency(stats.todaySales)}</Text>
-            <Text style={styles.statSubLight}>{stats.todayOrderCount} orders</Text>
+            <Text style={styles.statSubLight}>{stats.todayOrderCount} {t('orders')}</Text>
           </View>
 
           <View style={styles.statCard}>
             <View style={[styles.statIcon, { backgroundColor: Colors.successLight }]}>
               <TrendingUp color={Colors.success} size={24} />
             </View>
-            <Text style={styles.statLabel}>This Month</Text>
+            <Text style={styles.statLabel}>{t('thisMonth')}</Text>
             <Text style={styles.statValue}>{formatCurrency(stats.monthSales)}</Text>
           </View>
 
@@ -86,7 +88,7 @@ export default function DashboardScreen() {
             <View style={[styles.statIcon, { backgroundColor: Colors.warningLight }]}>
               <TrendingUp color={Colors.warning} size={24} />
             </View>
-            <Text style={styles.statLabel}>This Year</Text>
+            <Text style={styles.statLabel}>{t('thisYear')}</Text>
             <Text style={styles.statValue}>{formatCurrency(stats.yearSales)}</Text>
           </View>
 
@@ -94,7 +96,7 @@ export default function DashboardScreen() {
             <View style={[styles.statIcon, { backgroundColor: Colors.dangerLight }]}>
               <Grid3X3 color={Colors.danger} size={24} />
             </View>
-            <Text style={styles.statLabel}>Active Tables</Text>
+            <Text style={styles.statLabel}>{t('activeTables')}</Text>
             <Text style={styles.statValue}>{stats.activeTablesCount}/{stats.totalTables}</Text>
           </View>
 
@@ -102,20 +104,20 @@ export default function DashboardScreen() {
             <View style={[styles.statIcon, { backgroundColor: '#E0E7FF' }]}>
               <ShoppingBag color="#6366F1" size={24} />
             </View>
-            <Text style={styles.statLabel}>Takeaway Today</Text>
+            <Text style={styles.statLabel}>{t('takeawayToday')}</Text>
             <Text style={styles.statValue}>{stats.todayTakeawayCount}</Text>
           </View>
         </View>
 
         <View style={styles.chartSection}>
-          <Text style={styles.chartTitle}>Last 7 Days Sales</Text>
+          <Text style={styles.chartTitle}>{t('last7Days')}</Text>
           <View style={styles.chartCard}>
             <SimpleBarChart data={last7Days} height={140} barColor={Colors.primary} />
           </View>
         </View>
 
         <View style={styles.chartSection}>
-          <Text style={styles.chartTitle}>Monthly Sales (12 Months)</Text>
+          <Text style={styles.chartTitle}>{t('monthlySales')}</Text>
           <View style={styles.chartCard}>
             <SimpleBarChart data={last12Months} height={140} barColor={Colors.success} />
           </View>

@@ -4,6 +4,7 @@ export interface MenuItem {
   category: string;
   price: number;
   isAvailable: boolean;
+  image?: string;
   createdAt: string;
 }
 

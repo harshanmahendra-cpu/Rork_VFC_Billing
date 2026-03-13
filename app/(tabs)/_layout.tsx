@@ -2,8 +2,11 @@ import { Tabs } from "expo-router";
 import { LayoutDashboard, Grid3X3, ShoppingBag, UtensilsCrossed, BarChart3, Settings } from "lucide-react-native";
 import React from "react";
 import Colors from "@/constants/colors";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function TabLayout() {
+  const { t } = useLanguage();
+
   return (
     <Tabs
       screenOptions={{
@@ -25,42 +28,42 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Dashboard",
+          title: t('dashboard'),
           tabBarIcon: ({ color, size }) => <LayoutDashboard color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="tables"
         options={{
-          title: "Tables",
+          title: t('tables'),
           tabBarIcon: ({ color, size }) => <Grid3X3 color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="takeaway"
         options={{
-          title: "Takeaway",
+          title: t('takeaway'),
           tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="menu"
         options={{
-          title: "Menu",
+          title: t('menu'),
           tabBarIcon: ({ color, size }) => <UtensilsCrossed color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="reports"
         options={{
-          title: "Reports",
+          title: t('reports'),
           tabBarIcon: ({ color, size }) => <BarChart3 color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: "Settings",
+          title: t('settings'),
           tabBarIcon: ({ color, size }) => <Settings color={color} size={size} />,
         }}
       />

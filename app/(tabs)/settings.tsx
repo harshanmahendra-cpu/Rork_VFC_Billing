@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Store, MapPin, FileText, LogOut, Save, Info, Receipt } from 'lucide-react-native';
+import { Store, MapPin, FileText, LogOut, Save, Info, Receipt, Globe } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import Colors from '@/constants/colors';
+import { Language } from '@/constants/translations';
 
 export default function SettingsScreen() {
   const { settings, updateSettings, logout, isLoggedIn } = useApp();
+  const { t, language, setLanguage } = useLanguage();
   
   const [restaurantName, setRestaurantName] = useState(settings.restaurantName);
   const [address, setAddress] = useState(settings.address);
@@ -29,7 +32,7 @@ export default function SettingsScreen() {
 
   const handleSave = () => {
     if (!restaurantName.trim()) {
-      Alert.alert('Error', 'Restaurant name is required');
+      Alert.alert(t('error'), t('nameRequired'));
       return;
     }
 
@@ -39,17 +42,17 @@ export default function SettingsScreen() {
       gstNumber: gstNumber.trim(),
     });
 
-    Alert.alert('Success', 'Settings saved successfully!');
+    Alert.alert(t('success'), t('settingsSaved'));
     setHasChanges(false);
   };
 
   const handleLogout = () => {
     Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
+      t('logout'),
+      t('logoutConfirm'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Logout', style: 'destructive', onPress: () => logout() },
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('logout'), style: 'destructive', onPress: () => logout() },
       ]
     );
   };
@@ -62,32 +65,60 @@ export default function SettingsScreen() {
     return `${month}${year}-${billNum.toString().padStart(4, '0')}`;
   };
 
+  const handleLanguageSwitch = (lang: Language) => {
+    setLanguage(lang);
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.title}>{t('settings')}</Text>
         {hasChanges && (
           <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
             <Save color={Colors.textWhite} size={18} />
-            <Text style={styles.saveButtonText}>Save</Text>
+            <Text style={styles.saveButtonText}>{t('save')}</Text>
           </TouchableOpacity>
         )}
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Restaurant Details</Text>
+          <Text style={styles.sectionTitle}>{t('language')}</Text>
+          <View style={styles.languageContainer}>
+            <TouchableOpacity
+              style={[styles.languageButton, language === 'en' && styles.languageButtonActive]}
+              onPress={() => handleLanguageSwitch('en')}
+            >
+              <Globe color={language === 'en' ? Colors.textWhite : Colors.primary} size={18} />
+              <Text style={[styles.languageButtonText, language === 'en' && styles.languageButtonTextActive]}>
+                {t('english')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.languageButton, language === 'ta' && styles.languageButtonActive]}
+              onPress={() => handleLanguageSwitch('ta')}
+            >
+              <Globe color={language === 'ta' ? Colors.textWhite : Colors.primary} size={18} />
+              <Text style={[styles.languageButtonText, language === 'ta' && styles.languageButtonTextActive]}>
+                {t('tamil')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('restaurantDetails')}</Text>
           
           <View style={styles.inputGroup}>
             <View style={styles.inputLabel}>
               <Store color={Colors.primary} size={18} />
-              <Text style={styles.labelText}>Restaurant Name</Text>
+              <Text style={styles.labelText}>{t('restaurantName')}</Text>
             </View>
             <TextInput
               style={styles.input}
               value={restaurantName}
               onChangeText={setRestaurantName}
-              placeholder="Enter restaurant name"
+              placeholder={t('enterRestaurantName')}
               placeholderTextColor={Colors.textLight}
             />
           </View>
@@ -95,13 +126,13 @@ export default function SettingsScreen() {
           <View style={styles.inputGroup}>
             <View style={styles.inputLabel}>
               <MapPin color={Colors.primary} size={18} />
-              <Text style={styles.labelText}>Address</Text>
+              <Text style={styles.labelText}>{t('address')}</Text>
             </View>
             <TextInput
               style={[styles.input, styles.textArea]}
               value={address}
               onChangeText={setAddress}
-              placeholder="Enter full address"
+              placeholder={t('enterAddress')}
               placeholderTextColor={Colors.textLight}
               multiline
               numberOfLines={3}
@@ -111,13 +142,13 @@ export default function SettingsScreen() {
           <View style={styles.inputGroup}>
             <View style={styles.inputLabel}>
               <FileText color={Colors.primary} size={18} />
-              <Text style={styles.labelText}>GST Number (Optional)</Text>
+              <Text style={styles.labelText}>{t('gstNumber')}</Text>
             </View>
             <TextInput
               style={styles.input}
               value={gstNumber}
               onChangeText={setGstNumber}
-              placeholder="Enter GST number"
+              placeholder={t('enterGST')}
               placeholderTextColor={Colors.textLight}
               autoCapitalize="characters"
             />
@@ -125,39 +156,37 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Billing Information</Text>
+          <Text style={styles.sectionTitle}>{t('billingInfo')}</Text>
           
           <View style={styles.billInfoCard}>
             <Receipt color={Colors.primary} size={20} />
             <View style={styles.billInfo}>
-              <Text style={styles.billInfoLabel}>Last Bill Number</Text>
+              <Text style={styles.billInfoLabel}>{t('lastBillNumber')}</Text>
               <Text style={styles.billInfoValue}>{getCurrentBillInfo()}</Text>
-              <Text style={styles.billInfoNote}>Bill numbers reset automatically each month</Text>
+              <Text style={styles.billInfoNote}>{t('billResetNote')}</Text>
             </View>
           </View>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>About</Text>
+          <Text style={styles.sectionTitle}>{t('about')}</Text>
           
           <View style={styles.aboutCard}>
             <Info color={Colors.primary} size={20} />
             <View style={styles.aboutInfo}>
               <Text style={styles.aboutTitle}>{settings.restaurantName}</Text>
-              <Text style={styles.aboutText}>Restaurant Billing System</Text>
-              <Text style={styles.aboutVersion}>Version 1.0.0</Text>
+              <Text style={styles.aboutText}>{t('restaurantBillingSystem')}</Text>
+              <Text style={styles.aboutVersion}>{t('version')}</Text>
             </View>
           </View>
 
           <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Data Storage</Text>
-            <Text style={styles.infoText}>
-              All data is stored locally on this device. No internet connection required for billing operations.
-            </Text>
+            <Text style={styles.infoTitle}>{t('dataStorage')}</Text>
+            <Text style={styles.infoText}>{t('dataStorageInfo')}</Text>
           </View>
 
           <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Default Login</Text>
+            <Text style={styles.infoTitle}>{t('defaultLogin')}</Text>
             <Text style={styles.infoText}>
               Username: admin{'\n'}Password: admin
             </Text>
@@ -167,13 +196,13 @@ export default function SettingsScreen() {
         {isLoggedIn && (
           <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
             <LogOut color={Colors.danger} size={20} />
-            <Text style={styles.logoutButtonText}>Logout</Text>
+            <Text style={styles.logoutButtonText}>{t('logout')}</Text>
           </TouchableOpacity>
         )}
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            Built with ❤️ for {settings.restaurantName}
+            {t('builtWithLove')} {settings.restaurantName}
           </Text>
         </View>
       </ScrollView>
@@ -230,6 +259,34 @@ const styles = StyleSheet.create({
     fontWeight: '700' as const,
     color: Colors.text,
     marginBottom: 12,
+  },
+  languageContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  languageButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.surface,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 2,
+    borderColor: Colors.border,
+  },
+  languageButtonActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  languageButtonText: {
+    fontSize: 15,
+    fontWeight: '600' as const,
+    color: Colors.text,
+  },
+  languageButtonTextActive: {
+    color: Colors.textWhite,
   },
   inputGroup: {
     marginBottom: 16,
